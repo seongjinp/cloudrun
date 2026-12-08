@@ -1,121 +1,46 @@
 # gateway-cloudrun/config.yaml — GCP Cloud Run 배포용 모델 config
+#
+# model_info 자기선언 계약(2026-08-02 axagent 2축 재설계 — 정본은 axagent `gateway/config.yaml` 헤더):
+#   family              이 엔트리가 속한 **제품 모델**(picker 항목·권한 주체·로그 차원). 생략 시
+#                       model_name 자신이 family다. 여러 엔트리가 같은 family를 선언하면 picker에
+#                       한 줄로 접히고 그 차이가 추론 수준이 된다. model_name은 전송 주소일 뿐이다.
+#   family_label        picker/admin 표시명. 같은 family끼리 같은 값이어야 한다(불일치 = fail-loud).
+#   reasoning_transport variant(수준별 엔트리 + reasoning_effort) | cli_effort(엔트리 1개 + CLI --effort)
+#                       생략 = 추론 수준 미지원. claude CLI는 --effort를 claude-* 모델명에만 실으므로
+#                       비-claude 모델은 variant가 유일한 경로다.
+#   reasoning_level     [variant 필수] 이 엔트리의 수준. family가 low/medium/high를 정확히 다 덮어야 한다.
+#   reasoning_levels    [cli_effort 필수] 지원 수준 목록.
+#   ⚠ 옛 `description` 키는 제거됐다 — picker 설명 문구의 단일 출처는 axagent admin > 모델 탭(DB)다.
+#
+# **엔트리 순서 = picker 표시 순서다**(backend가 카탈로그 응답 순서를 그대로 쓴다).
 model_list:
-  # ── 사내 vLLM (Cloud Run → Direct VPC egress → on-prem) ──────────────────────
-  - model_name: qwen-3.5
+  # ── GCP Vertex AI — Gemini 3.8 Flash (한 family의 세 변형) ────────────────────────────────
+  # reasoning_effort 무지정 엔트리는 두지 않는다 — Vertex 기본 thinkingLevel이 medium이라 -medium과
+  # 동일 동작이다(gemini-3.6-flash 실측 근거를 그대로 적용).
+  - model_name: gemini-3.8-flash-low
     litellm_params:
-      model: hosted_vllm/Qwen/Qwen3.5-122B-A10B-FP8
-      api_base: http://10.36.114.31:30091/v1
-      api_key: os.environ/LLM_API_KEY_QWEN
-      additional_drop_params: ["output_config", "context_management"]
-      max_tokens: 16384
-    model_info:
-      display_name: "Qwen 3.5"
-      description: "내부(vLLM) 서빙"
-      context_window: 262144
-      max_output: 16384
-      compaction_ratio: 0.8
-      strip_leading_reasoning: true
-      default: true
-
-  # ── GCP Vertex AI — Claude 2종(effort는 CLI 네이티브, 추가 처리 불요) ─────────
-  - model_name: claude-sonnet-5
-    litellm_params:
-      model: vertex_ai/claude-sonnet-5
-      vertex_project: os.environ/VERTEX_AI_PROJECT
-      vertex_location: os.environ/VERTEX_AI_LOCATION
-      max_tokens: 128000
-    model_info:
-      display_name: "Claude Sonnet 5"
-      description: "GCP Vertex AI"
-      context_window: 1000000
-      max_input_tokens: 1000000
-      max_output_tokens: 128000
-      compaction_ratio: 0.8
-      strip_leading_reasoning: false
-
-  - model_name: claude-opus-4-8
-    litellm_params:
-      model: vertex_ai/claude-opus-4-8
-      vertex_project: os.environ/VERTEX_AI_PROJECT
-      vertex_location: os.environ/VERTEX_AI_LOCATION
-      max_tokens: 128000
-    model_info:
-      display_name: "Claude Opus 4.8"
-      description: "GCP Vertex AI"
-      context_window: 1000000
-      max_input_tokens: 1000000
-      max_output_tokens: 128000
-      compaction_ratio: 0.8
-      strip_leading_reasoning: false
-
-  # ── GCP Vertex AI — Gemini 3.5 Flash Lite (GA, text-only generation) ───────────
-  - model_name: gemini-3.5-flash-lite
-    litellm_params:
-      model: vertex_ai/gemini-3.5-flash-lite
-      vertex_project: os.environ/VERTEX_AI_PROJECT
-      vertex_location: os.environ/VERTEX_AI_LOCATION
-      additional_drop_params: ["output_config", "context_management"]
-      max_tokens: 65536
-    model_info:
-      display_name: "Gemini 3.5 Lite"
-      description: "Gemini 3.5 Flash Lite"
-      context_window: 1048576
-      max_input_tokens: 1048576
-      max_output_tokens: 65536
-      strip_leading_reasoning: false
-      input_cost_per_token: 0.0000003
-      output_cost_per_token: 0.0000025
-      cache_read_input_token_cost: 0.00000003
-      litellm_provider: "vertex_ai"
-      mode: "chat"
-      supports_reasoning: true
-      supports_function_calling: true
-      supports_vision: true
-      supports_system_messages: true
-      supports_tool_choice: true
-
-  # ── GCP Vertex AI — Gemini ────────────────────────────────────────────────────
-  - model_name: gemini-3.6-flash
-    litellm_params:
-      model: vertex_ai/gemini-3.6-flash
-      vertex_project: os.environ/VERTEX_AI_PROJECT
-      vertex_location: os.environ/VERTEX_AI_LOCATION
-      additional_drop_params: ["output_config", "context_management"]
-      max_tokens: 65536
-    model_info:
-      display_name: "Gemini 3.6"
-      description: "Gemini 3.6 Flash"
-      context_window: 1048576
-      max_input_tokens: 1048576
-      max_output_tokens: 65536
-      strip_leading_reasoning: false
-      input_cost_per_token: 0.0000015
-      output_cost_per_token: 0.0000075
-      litellm_provider: "vertex_ai"
-      mode: "chat"
-      supports_reasoning: true
-      supports_function_calling: true
-      supports_vision: true
-      supports_system_messages: true
-      supports_tool_choice: true
-
-  - model_name: gemini-3.6-flash-low
-    litellm_params:
-      model: vertex_ai/gemini-3.6-flash
+      model: vertex_ai/gemini-3.8-flash
       vertex_project: os.environ/VERTEX_AI_PROJECT
       vertex_location: os.environ/VERTEX_AI_LOCATION
       additional_drop_params: ["output_config", "context_management"]
       reasoning_effort: "low"
+      # drop_params(true) + LITELLM_LOCAL_MODEL_COST_MAP는 벤더 코스트맵에 없는 모델을
+      # supports_reasoning=False로 보고 reasoning_effort를 조용히 떨어뜨린다(실측). litellm이
+      # 제공하는 강제 통과 목록으로 그 드롭을 막는다.
+      allowed_openai_params: ["reasoning_effort"]
       max_tokens: 65536
     model_info:
-      display_name: "Gemini 3.6 Low"
-      description: "Gemini 3.6 Flash Low Reasoning"
+      family: gemini-3.8-flash
+      family_label: "Gemini 3.8 Flash"
+      reasoning_transport: variant
+      reasoning_level: low
       context_window: 1048576
       max_input_tokens: 1048576
       max_output_tokens: 65536
       strip_leading_reasoning: false
       input_cost_per_token: 0.0000015
       output_cost_per_token: 0.0000075
+      cache_read_input_token_cost: 0.00000015
       litellm_provider: "vertex_ai"
       mode: "chat"
       supports_reasoning: true
@@ -124,23 +49,63 @@ model_list:
       supports_system_messages: true
       supports_tool_choice: true
 
-  - model_name: gemini-3.6-flash-medium
+  - model_name: gemini-3.8-flash-medium
     litellm_params:
-      model: vertex_ai/gemini-3.6-flash
+      model: vertex_ai/gemini-3.8-flash
       vertex_project: os.environ/VERTEX_AI_PROJECT
       vertex_location: os.environ/VERTEX_AI_LOCATION
       additional_drop_params: ["output_config", "context_management"]
       reasoning_effort: "medium"
+      # drop_params(true) + LITELLM_LOCAL_MODEL_COST_MAP는 벤더 코스트맵에 없는 모델을
+      # supports_reasoning=False로 보고 reasoning_effort를 조용히 떨어뜨린다(실측). litellm이
+      # 제공하는 강제 통과 목록으로 그 드롭을 막는다.
+      allowed_openai_params: ["reasoning_effort"]
       max_tokens: 65536
     model_info:
-      display_name: "Gemini 3.6 Medium"
-      description: "Gemini 3.6 Flash Medium Reasoning"
+      family: gemini-3.8-flash
+      family_label: "Gemini 3.8 Flash"
+      reasoning_transport: variant
+      reasoning_level: medium
       context_window: 1048576
       max_input_tokens: 1048576
       max_output_tokens: 65536
       strip_leading_reasoning: false
       input_cost_per_token: 0.0000015
       output_cost_per_token: 0.0000075
+      cache_read_input_token_cost: 0.00000015
+      litellm_provider: "vertex_ai"
+      mode: "chat"
+      supports_reasoning: true
+      supports_function_calling: true
+      supports_vision: true
+      supports_system_messages: true
+      supports_tool_choice: true
+      default: true
+
+  - model_name: gemini-3.8-flash-high
+    litellm_params:
+      model: vertex_ai/gemini-3.8-flash
+      vertex_project: os.environ/VERTEX_AI_PROJECT
+      vertex_location: os.environ/VERTEX_AI_LOCATION
+      additional_drop_params: ["output_config", "context_management"]
+      reasoning_effort: "high"
+      # drop_params(true) + LITELLM_LOCAL_MODEL_COST_MAP는 벤더 코스트맵에 없는 모델을
+      # supports_reasoning=False로 보고 reasoning_effort를 조용히 떨어뜨린다(실측). litellm이
+      # 제공하는 강제 통과 목록으로 그 드롭을 막는다.
+      allowed_openai_params: ["reasoning_effort"]
+      max_tokens: 65536
+    model_info:
+      family: gemini-3.8-flash
+      family_label: "Gemini 3.8 Flash"
+      reasoning_transport: variant
+      reasoning_level: high
+      context_window: 1048576
+      max_input_tokens: 1048576
+      max_output_tokens: 65536
+      strip_leading_reasoning: false
+      input_cost_per_token: 0.0000015
+      output_cost_per_token: 0.0000075
+      cache_read_input_token_cost: 0.00000015
       litellm_provider: "vertex_ai"
       mode: "chat"
       supports_reasoning: true
@@ -149,26 +114,184 @@ model_list:
       supports_system_messages: true
       supports_tool_choice: true
 
-  - model_name: gemini-3.6-flash-high
+  # ── GCP Vertex AI — Gemini 4 Argon (한 family의 세 변형) ──────────────────────────────────
+  # 단가는 Vertex 가격 페이지의 정가(2026-12-01~, Global 입력 $4 · 캐시 $0.2 · 출력 $20 /1M — 2026-10-17 확인).
+  # 11-30까지는 정가를 청구한 뒤 50%를 크레딧으로 돌려주는 프로모션이라 청구 단가표는 같다. 암시적 캐시만
+  # 지원(명시적 캐시 미지원)이라 캐시 쓰기 단가는 없다. 추론 수준은 low/medium/high(기본 수준은 문서에
+  # 없다 — 무지정 엔트리를 두지 않고 3.8과 같은 3변형으로 명시한다).
+  - model_name: gemini-4-argon-low
     litellm_params:
-      model: vertex_ai/gemini-3.6-flash
+      model: vertex_ai/gemini-4-argon
       vertex_project: os.environ/VERTEX_AI_PROJECT
       vertex_location: os.environ/VERTEX_AI_LOCATION
       additional_drop_params: ["output_config", "context_management"]
-      reasoning_effort: "high"
+      reasoning_effort: "low"
+      # drop_params(true) + LITELLM_LOCAL_MODEL_COST_MAP는 벤더 코스트맵에 없는 모델을
+      # supports_reasoning=False로 보고 reasoning_effort를 조용히 떨어뜨린다(실측). litellm이
+      # 제공하는 강제 통과 목록으로 그 드롭을 막는다.
+      allowed_openai_params: ["reasoning_effort"]
       max_tokens: 65536
     model_info:
-      display_name: "Gemini 3.6 High"
-      description: "Gemini 3.6 Flash High Reasoning"
+      family: gemini-4-argon
+      family_label: "Gemini 4 Argon"
+      reasoning_transport: variant
+      reasoning_level: low
       context_window: 1048576
       max_input_tokens: 1048576
       max_output_tokens: 65536
       strip_leading_reasoning: false
-      input_cost_per_token: 0.0000015
-      output_cost_per_token: 0.0000075
+      input_cost_per_token: 0.000004
+      output_cost_per_token: 0.00002
+      cache_read_input_token_cost: 0.0000002
       litellm_provider: "vertex_ai"
       mode: "chat"
       supports_reasoning: true
+      supports_function_calling: true
+      supports_vision: true
+      supports_system_messages: true
+      supports_tool_choice: true
+
+  - model_name: gemini-4-argon-medium
+    litellm_params:
+      model: vertex_ai/gemini-4-argon
+      vertex_project: os.environ/VERTEX_AI_PROJECT
+      vertex_location: os.environ/VERTEX_AI_LOCATION
+      additional_drop_params: ["output_config", "context_management"]
+      reasoning_effort: "medium"
+      # drop_params(true) + LITELLM_LOCAL_MODEL_COST_MAP는 벤더 코스트맵에 없는 모델을
+      # supports_reasoning=False로 보고 reasoning_effort를 조용히 떨어뜨린다(실측). litellm이
+      # 제공하는 강제 통과 목록으로 그 드롭을 막는다.
+      allowed_openai_params: ["reasoning_effort"]
+      max_tokens: 65536
+    model_info:
+      family: gemini-4-argon
+      family_label: "Gemini 4 Argon"
+      reasoning_transport: variant
+      reasoning_level: medium
+      context_window: 1048576
+      max_input_tokens: 1048576
+      max_output_tokens: 65536
+      strip_leading_reasoning: false
+      input_cost_per_token: 0.000004
+      output_cost_per_token: 0.00002
+      cache_read_input_token_cost: 0.0000002
+      litellm_provider: "vertex_ai"
+      mode: "chat"
+      supports_reasoning: true
+      supports_function_calling: true
+      supports_vision: true
+      supports_system_messages: true
+      supports_tool_choice: true
+
+  - model_name: gemini-4-argon-high
+    litellm_params:
+      model: vertex_ai/gemini-4-argon
+      vertex_project: os.environ/VERTEX_AI_PROJECT
+      vertex_location: os.environ/VERTEX_AI_LOCATION
+      additional_drop_params: ["output_config", "context_management"]
+      reasoning_effort: "high"
+      # drop_params(true) + LITELLM_LOCAL_MODEL_COST_MAP는 벤더 코스트맵에 없는 모델을
+      # supports_reasoning=False로 보고 reasoning_effort를 조용히 떨어뜨린다(실측). litellm이
+      # 제공하는 강제 통과 목록으로 그 드롭을 막는다.
+      allowed_openai_params: ["reasoning_effort"]
+      max_tokens: 65536
+    model_info:
+      family: gemini-4-argon
+      family_label: "Gemini 4 Argon"
+      reasoning_transport: variant
+      reasoning_level: high
+      context_window: 1048576
+      max_input_tokens: 1048576
+      max_output_tokens: 65536
+      strip_leading_reasoning: false
+      input_cost_per_token: 0.000004
+      output_cost_per_token: 0.00002
+      cache_read_input_token_cost: 0.0000002
+      litellm_provider: "vertex_ai"
+      mode: "chat"
+      supports_reasoning: true
+      supports_function_calling: true
+      supports_vision: true
+      supports_system_messages: true
+      supports_tool_choice: true
+
+  # ── Anthropic API 직결 — Claude Sonnet 5.5 · Opus 5.5 · Haiku 5.5 (수준은 CLI --effort 네이티브 — 변형 엔트리 불요) ─
+  # 새 GCP 계정은 Vertex Claude를 쓸 수 없어 Anthropic API 키(ANTHROPIC_API_KEY, Secret Manager)로 직접
+  # 호출한다. 단가는 Anthropic 가격 페이지(2026-10-17 확인, /1M): Sonnet 입력 $2 · 5분 캐시 쓰기 $2.50 ·
+  # 캐시 읽기 $0.10 · 출력 $10 / Opus $4 · $5 · $0.20 · $20 / Haiku $0.10 · $0.125 · $0.01 · $0.50.
+  # ⚠ Haiku 5.5는 프롬프트 100K 초과분이 5배 단가($0.50/$2.50 …)인 구간제인데 model_info는 단일 단가라
+  # 100K 이하 단가만 적었다 — 긴 프롬프트의 Haiku 금액은 앱 화면에서 실청구보다 낮게 나온다.
+  # 프로모션 크레딧(Agent SDK·API 적용)으로 개발 중 테스트에 쓴다.
+  - model_name: claude-sonnet-5-5
+    litellm_params:
+      model: anthropic/claude-sonnet-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      max_tokens: 128000
+    model_info:
+      family_label: "Claude Sonnet 5.5"
+      reasoning_transport: cli_effort
+      reasoning_levels: [low, medium, high]
+      context_window: 1000000
+      max_input_tokens: 1000000
+      max_output_tokens: 128000
+      compaction_ratio: 0.8
+      strip_leading_reasoning: false
+      input_cost_per_token: 0.000002
+      output_cost_per_token: 0.00001
+      cache_read_input_token_cost: 0.0000001
+      cache_creation_input_token_cost: 0.0000025
+      litellm_provider: "anthropic"
+      mode: "chat"
+      supports_function_calling: true
+      supports_vision: true
+      supports_system_messages: true
+      supports_tool_choice: true
+
+  - model_name: claude-opus-5-5
+    litellm_params:
+      model: anthropic/claude-opus-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      max_tokens: 128000
+    model_info:
+      family_label: "Claude Opus 5.5"
+      reasoning_transport: cli_effort
+      reasoning_levels: [low, medium, high]
+      context_window: 1000000
+      max_input_tokens: 1000000
+      max_output_tokens: 128000
+      compaction_ratio: 0.8
+      strip_leading_reasoning: false
+      input_cost_per_token: 0.000004
+      output_cost_per_token: 0.00002
+      cache_read_input_token_cost: 0.0000002
+      cache_creation_input_token_cost: 0.000005
+      litellm_provider: "anthropic"
+      mode: "chat"
+      supports_function_calling: true
+      supports_vision: true
+      supports_system_messages: true
+      supports_tool_choice: true
+
+  - model_name: claude-haiku-5-5
+    litellm_params:
+      model: anthropic/claude-haiku-5-5
+      api_key: os.environ/ANTHROPIC_API_KEY
+      max_tokens: 128000
+    model_info:
+      family_label: "Claude Haiku 5.5"
+      reasoning_transport: cli_effort
+      reasoning_levels: [low, medium, high]
+      context_window: 1000000
+      max_input_tokens: 1000000
+      max_output_tokens: 128000
+      compaction_ratio: 0.8
+      strip_leading_reasoning: false
+      input_cost_per_token: 0.0000001
+      output_cost_per_token: 0.0000005
+      cache_read_input_token_cost: 0.00000001
+      cache_creation_input_token_cost: 0.000000125
+      litellm_provider: "anthropic"
+      mode: "chat"
       supports_function_calling: true
       supports_vision: true
       supports_system_messages: true
